@@ -1,0 +1,55 @@
+name: 예약 동기화
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install icalendar==6.*
+
+      - name: 예약 수집·차단 피드 생성
+        env:
+          OUT_DIR: _site
+          FEED_TOKEN: ${{ secrets.FEED_TOKEN }}
+          SC_ALL_ICS: ${{ secrets.SC_ALL_ICS }}
+          SC_1F_ICS: ${{ secrets.SC_1F_ICS }}
+          SC_B1_ICS: ${{ secrets.SC_B1_ICS }}
+          SC_PARTY_ICS: ${{ secrets.SC_PARTY_ICS }}
+          HP_ALL_ICS: ${{ secrets.HP_ALL_ICS }}
+          IMWEB_ICS: ${{ secrets.IMWEB_ICS }}
+          MANUAL_ICS: ${{ secrets.MANUAL_ICS }}
+        run: python scripts/sync.py
+
+      - name: 달력 페이지 복사
+        run: cp site/* _site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
