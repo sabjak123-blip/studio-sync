@@ -169,8 +169,9 @@ def main():
 
     # 1) 고객용 달력 데이터: 시간과 공간만, 개인정보·채널명 없음
     slots = []
+    #    예약 건별로 표시 (붙어 있는 예약도 합치지 않음, 같은 시간 중복만 제거)
     for area in ("1F", "B1"):
-        for s, e in blocked_for(bookings, {area}):
+        for s, e in sorted({(b.start, b.end) for b in bookings if area in b.spaces}):
             slots.append({"space": SPACE_LABEL[area],
                           "start": s.isoformat(), "end": e.isoformat()})
     slots.sort(key=lambda x: (x["start"], x["space"]))
@@ -179,12 +180,14 @@ def main():
         "slots": slots,
     }, ensure_ascii=False, indent=1), encoding="utf-8")
 
-    # 2) 아워플레이스 차단용 피드 (아워플레이스 자기 예약은 제외해 중복 방지)
+    # 2) 아워플레이스 차단용 피드
+    #    아워플레이스 자기 예약도 포함한다. 아워플레이스 안의 '두개층(전체)'과 'B1' 상품은
+    #    서로 연동되지 않아서, 포함해야 아워플레이스 내부 중복예약도 막을 수 있다.
     both = {"1F", "B1"}
     feeds = {
-        "hourplace-all.ics": blocked_for(bookings, both, exclude_source="hourplace"),
-        "hourplace-1f.ics": blocked_for(bookings, {"1F"}, exclude_source="hourplace"),
-        "hourplace-b1.ics": blocked_for(bookings, {"B1"}, exclude_source="hourplace"),
+        "hourplace-all.ics": blocked_for(bookings, both),
+        "hourplace-1f.ics": blocked_for(bookings, {"1F"}),
+        "hourplace-b1.ics": blocked_for(bookings, {"B1"}),
         # 다른 서비스(채널매니저 등)에 쓸 수 있는 전체 차단 피드
         "all.ics": blocked_for(bookings, both),
     }
