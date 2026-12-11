@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>예약 현황 · Afterwork Studio</title>
 <style>
-  :root{--ink:#1f1d1a;--sub:#6b665e;--line:#e7e2d9;--bg:#fbf9f5;--card:#fff;--f1:#c8643b;--b1:#3d6b5c;--today:#1f1d1a}
+  :root{--ink:#1f1d1a;--sub:#6b665e;--line:#e7e2d9;--bg:#fbf9f5;--card:#fff;--f1:#c8643b;--b1:#3d6b5c;--all:#4a3f6b;--today:#1f1d1a}
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;color:var(--ink);background:var(--bg)}
   .wrap{max-width:760px;margin:0 auto;padding:20px 16px 28px}
@@ -26,7 +26,7 @@
   .day .n{font-size:13px;font-weight:600}
   .day.today .n{background:var(--today);color:#fff;border-radius:6px;padding:0 5px;align-self:flex-start}
   .pill{font-size:10.5px;line-height:1.5;border-radius:4px;padding:0 4px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .p1{background:var(--f1)}.pb{background:var(--b1)}
+  .p1{background:var(--f1)}.pb{background:var(--b1)}.pa{background:var(--all)}
   .detail{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
   .detail h2{font-size:15px;margin:0 0 8px}
   .row{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
@@ -49,7 +49,7 @@
       <button id="next" aria-label="다음 달">›</button>
     </div>
   </header>
-  <div class="legend"><span><i style="background:var(--f1)"></i>1층 예약됨</span><span><i style="background:var(--b1)"></i>지하 예약됨</span><span>전체대관은 두 공간 모두 표시</span></div>
+  <div class="legend"><span><i style="background:var(--f1)"></i>1층 예약됨</span><span><i style="background:var(--b1)"></i>지하 예약됨</span><span><i style="background:var(--all)"></i>전체대관</span></div>
   <div class="grid" id="grid"></div>
   <section class="detail" id="detail"></section>
   <div class="links" id="links"></div>
@@ -89,7 +89,16 @@ function index(slots) {
       cur = segEnd;
     }
   }
-  for (const k in byDay) byDay[k].sort((a, b) => a.s - b.s);
+  // 같은 시간의 1층+지하는 '전체'로 묶어 한 건으로 표시
+  for (const k in byDay) {
+    const m = new Map();
+    for (const x of byDay[k]) {
+      const key = +x.s + "-" + +x.e;
+      const cur = m.get(key);
+      if (cur && cur.space !== x.space) cur.space = "전체"; else if (!cur) m.set(key, { ...x });
+    }
+    byDay[k] = [...m.values()].sort((a, b) => a.s - b.s || a.e - b.e);
+  }
 }
 
 function render() {
@@ -102,7 +111,7 @@ function render() {
   for (let d = 1; d <= days; d++) {
     const key = `${cy}-${String(cm).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
     const list = byDay[key] || [];
-    const pills = list.slice(0, 3).map(x => `<span class="pill ${x.space === "1층" ? "p1" : "pb"}">${x.allDay ? "종일" : hm(x.s)}</span>`).join("")
+    const pills = list.slice(0, 3).map(x => `<span class="pill ${x.space === "1층" ? "p1" : x.space === "지하" ? "pb" : "pa"}">${x.allDay ? "종일" : hm(x.s)}</span>`).join("")
       + (list.length > 3 ? `<span class="pill" style="background:#999">+${list.length - 3}</span>` : "");
     const cls = ["day", key === todayStr && "today", key < todayStr && "past", key === selected && "sel"].filter(Boolean).join(" ");
     grid.insertAdjacentHTML("beforeend", `<button class="${cls}" data-d="${key}"><span class="n">${d}</span>${pills}</button>`);
@@ -115,7 +124,7 @@ function renderDetail() {
   const [y, m, d] = selected.split("-").map(Number);
   const wd = "일월화수목금토"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   const list = byDay[selected] || [];
-  const rows = list.map(x => `<div class="row"><span>${x.allDay ? "종일" : `${hm(x.s)} – ${hm(x.e) === "00:00" ? "24:00" : hm(x.e)}`}</span><span class="tag" style="background:var(${x.space === "1층" ? "--f1" : "--b1"})">${x.space} 예약됨</span></div>`).join("");
+  const rows = list.map(x => `<div class="row"><span>${x.allDay ? "종일" : `${hm(x.s)} – ${hm(x.e) === "00:00" ? "24:00" : hm(x.e)}`}</span><span class="tag" style="background:var(${x.space === "1층" ? "--f1" : x.space === "지하" ? "--b1" : "--all"})">${x.space === "전체" ? "전체대관" : x.space + " 예약됨"}</span></div>`).join("");
   document.getElementById("detail").innerHTML =
     `<h2>${m}월 ${d}일 (${wd})</h2>` + (rows || `<p class="free">예약된 시간이 없습니다. 원하시는 시간으로 문의해 주세요.</p>`);
 }
